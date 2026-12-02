@@ -69,6 +69,11 @@ h2{font-size:22px;margin:0 0 4px;line-height:1.2}
 #res .hz{font-size:36px;line-height:1.2}
 #res small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .alt{background:var(--soft)}
+#conv{margin:0 0 12px;font-size:15px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+#conv .hz{font-size:20px;color:var(--ink)}
+#conv button{min-height:36px;padding:4px 12px;font-size:14px}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin-top:6px}
+#res small.t{color:var(--red)}
 .note{font-size:13px;color:var(--mute)}
 .note a{color:inherit}
 [hidden]{display:none!important}
@@ -88,7 +93,7 @@ h2{font-size:22px;margin:0 0 4px;line-height:1.2}
  <h1>한자 획순 사전</h1>
  <p>한자를 넣으면 한 획씩 써 보여 줍니다. 병음(xue), 한국 음(학), 영어 뜻(study)으로도 찾을 수 있어요.<span id="camTxt"> 한자 사진을 올려도 돼요.</span></p>
  <form id="f" autocomplete="off">
-  <input id="q" type="search" placeholder="예: 學, 你好, xue, 학, water · 사진을 붙여넣거나 끌어와도 돼요" aria-label="검색어" enterkeyhint="search">
+  <input id="q" type="search" placeholder="예: 学, 你好, xue, 학, water · 사진을 붙여넣거나 끌어와도 돼요" aria-label="검색어" enterkeyhint="search">
   <button class="pri" type="submit">찾기</button>
   <button class="cam" id="bCam" type="button">사진으로 찾기</button>
   <input id="file" type="file" accept="image/*" hidden>
@@ -106,6 +111,7 @@ h2{font-size:22px;margin:0 0 4px;line-height:1.2}
 <section class="band"><div class="wrap main">
  <div>
   <div id="tabs"></div>
+  <p id="conv" hidden></p>
   <div class="sheet">
    <svg class="g" viewBox="0 0 100 100" aria-hidden="true"><g stroke="var(--grid)" stroke-width=".35" stroke-dasharray="1.6 1.2"><line x1="50" y1="0" x2="50" y2="100"/><line x1="0" y1="50" x2="100" y2="50"/><line x1="0" y1="0" x2="100" y2="100"/><line x1="100" y1="0" x2="0" y2="100"/></g></svg>
    <div id="hw"></div>
@@ -222,7 +228,7 @@ function renderTabs(){$('tabs').innerHTML=chars.length>1?chars.map(c=>'<button t
 
 function lnks(s){return [...s].map(c=>'<button type="button" class="lnk hz" data-c="'+esc(c)+'">'+esc(c)+'</button>').join(' ')}
 function renderInfo(){const [c,py,kr,def,n,rad,tr,si]=cur;
- $('info').innerHTML='<div class="big"><div class="hz">'+esc(c)+'</div><div><div class="py">'+esc(py.split(',').join(', ')||'—')+'</div><div class="kr">'+(kr?'한국 음 '+esc(kr.split(',').join(', ')):'한국 음 정보 없음')+'</div></div></div>'
+ $('info').innerHTML='<div class="big"><div class="hz">'+esc(c)+'</div><div><div class="py">'+esc(py.split(',').join(', ')||'—')+'</div><div class="kr">'+(kr?'한국 음 '+esc(kr.split(',').join(', ')):'한국 음 정보 없음')+'</div>'+(si?'<span class="tag">번체자</span>':tr?'<span class="tag">간체자</span>':'')+'</div></div>'
  +'<dl><dt>총 획수</dt><dd><span class="num">'+n+'</span> 획</dd>'
  +'<dt>뜻 (영어)</dt><dd>'+esc(def||'—')+'</dd>'
  +'<dt>부수</dt><dd>'+(rad&&MAP.has(rad)&&rad!==c?lnks(rad):'<span class="hz">'+esc(rad||'—')+'</span>')+'</dd>'
@@ -240,11 +246,17 @@ function renderSteps(){const c=cur[0];$('steps').innerHTML='';
 function renderRecent(){const r=store.get('recent',[]).filter(c=>MAP.has(c));
  $('recent').innerHTML=r.length?'<span>최근</span>'+r.map(c=>'<button type="button" class="hz" data-c="'+esc(c)+'">'+esc(c)+'</button>').join(''):''}
 
-function search(raw){const q=raw.trim();if(!q)return;
- const hs=[...q].filter(isHan);
+const toSimp=c=>{const r=MAP.get(c);return r&&r[7]&&MAP.has([...r[7]][0])?[...r[7]][0]:c};
+let lastQ='';
+function search(raw,keepTrad){const q=raw.trim();if(!q)return;lastQ=q;
+ const hs=[...q].filter(isHan);$('conv').hidden=true;
  if(hs.length){$('resBand').hidden=true;
   const ok=hs.filter(c=>MAP.has(c)),miss=hs.filter(c=>!MAP.has(c));
-  chars=[...new Set(ok)];
+  const sm=keepTrad?ok:ok.map(toSimp),changed=ok.some((c,i)=>c!==sm[i]);
+  chars=[...new Set(sm)];
+  if(changed){$('conv').hidden=false;
+   $('conv').innerHTML='<span>번체 <span class="hz">'+esc(ok.join(''))+'</span> → 간체 <span class="hz">'+esc(sm.join(''))+'</span> 로 바꿔서 보여 줘요.</span><button type="button" id="keepT">입력한 글자 그대로 보기</button>'}
+  else if(keepTrad){$('conv').hidden=false;$('conv').innerHTML='<span>입력한 글자 그대로 보여 줘요.</span><button type="button" id="toS">간체로 보기</button>'}
   if(chars.length){show(chars[0]);if(miss.length)$('status').innerHTML+=' · 데이터 없음: '+esc(miss.join(' '))}
   else $('status').textContent='"'+hs.join('')+'" 은(는) 획순 데이터에 없는 글자입니다.';
   return}
@@ -255,17 +267,18 @@ function search(raw){const q=raw.trim();if(!q)return;
   else{const ps=r[1].split(',');
    if(ps.some(x=>tone?numbered(x)===p:plain(x)===p))s=3;
    else if(p.length>=3&&new RegExp('\\b'+p.replace(/[^a-z]/g,'')+'\\b','i').test(r[3]))s=1}
-  if(s)hits.push([s,r])}
+  if(s)hits.push([s-(r[7]?1.5:0),r])}
  hits.sort((a,b)=>b[0]-a[0]);
  const list=hits.slice(0,150);
  $('resBand').hidden=false;
  $('resTitle').textContent=list.length?'"'+q+'" 검색 결과 '+hits.length+'자':'"'+q+'" 에 맞는 글자가 없습니다';
- $('res').innerHTML=list.map(([,r])=>'<button type="button" data-c="'+esc(r[0])+'" data-list="1"><span class="hz">'+esc(r[0])+'</span><small>'+esc(r[1].split(',')[0])+(r[2]?' · '+esc(r[2].split(',')[0]):'')+' · '+r[4]+'획</small></button>').join('');
+ $('res').innerHTML=list.map(([,r])=>'<button type="button" data-c="'+esc(r[0])+'" data-list="1"><span class="hz">'+esc(r[0])+'</span><small>'+esc(r[1].split(',')[0])+(r[2]?' · '+esc(r[2].split(',')[0]):'')+' · '+r[4]+'획</small>'+(r[7]?'<small class="t">번체</small>':'')+'</button>').join('');
 }
 
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;
- const c=b.dataset.c;if(!b.closest('#tabs'))chars=[c];show(c);
+ const c=b.dataset.c;if(!b.closest('#tabs')){chars=[c];$('conv').hidden=true}show(c);
  if(b.dataset.list)$('hw').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'})});
+$('conv').addEventListener('click',e=>{if(e.target.id==='keepT')search(lastQ,true);else if(e.target.id==='toS')search(lastQ)});
 $('f').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
 $('bPlay').onclick=()=>cur&&play();
 $('bNext').onclick=()=>cur&&goStep(step>=cur[4]?1:step+1);
@@ -309,7 +322,7 @@ async function readBox(cr){const w=await getOcr(),seen=new Map(),vs=variants(cr)
  for(const [cv,psm] of vs)for(const L of ['sim','tra']){$('pmsg').textContent='글자 읽는 중… ('+(++n)+'/'+vs.length*2+')';
   await w[L].setParameters({tessedit_pageseg_mode:psm});const {data}=await w[L].recognize(cv);
   const t=[...(data.text||'')].filter(c=>isHan(c)&&MAP.has(c)).slice(0,30).join('');
-  if(t&&!(seen.get(t)>=data.confidence))seen.set(t,data.confidence)}
+  const sc=data.confidence+(L==='sim'?3:0);if(t&&!(seen.get(t)>=sc))seen.set(t,sc)}
  return [...seen].sort((a,b)=>b[1]-a[1])}
 
 // crop screen: drag to draw a box around the characters
@@ -357,7 +370,7 @@ window.fromPhoto=fromPhoto;window.__readBox=readBox;
 
 
 fetch('data/idx.json').then(r=>r.json()).then(d=>{IDX=d;MAP=new Map(d.map(r=>[r[0],r]));
- renderRecent();const last=store.get('last','學');chars=[MAP.has(last)?last:'學'];show(chars[0]);$('q').focus()})
+ renderRecent();const last=store.get('last','学');chars=[MAP.has(last)?last:'学'];show(chars[0]);$('q').focus()})
  .catch(()=>{$('status').textContent='사전 데이터를 불러오지 못했습니다. 새로고침해 주세요.'});
 }
 </script>
