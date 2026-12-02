@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한자 획순 사전</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+SC:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE  calm, exact, like a good school reference book; helpful not cute
+   IDEA   the 田字格 practice sheet a student copies strokes onto
+   PICTURE the live character writing itself inside a vermilion 田 grid, with the numbered step sheet below
+   COLOUR and TYPE  paper white / ink black / vermilion grid #c8352b, night = ink-stone dark; Noto Sans KR + Noto Serif SC for characters
+   LAYOUT search bar on top, writer + facts side by side, stroke-by-stroke sheet full width under them */
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#16171a);--ink:light-dark(#18191b,#ecebe7);--mute:light-dark(#62656b,#a3a5aa);
+ --red:light-dark(#c8352b,#ff6b5c);--grid:light-dark(#efb3ac,#6e3631);--line:light-dark(#e6e4df,#2c2e33);
+ --soft:light-dark(#f6f4f0,#1e2024);--ghost:light-dark(#dcdad5,#3b3e44);--band:light-dark(#c8352b,#2a1514)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.hz{font-family:"Noto Serif SC","Songti SC",serif}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--band);color:#fff}
+header h1{margin:0 0 4px;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:700}
+header p{margin:0 0 16px;opacity:.88;font-size:15px}
+form{display:flex;gap:8px;flex-wrap:wrap}
+#q{flex:1 1 260px;font:inherit;font-size:18px;padding:12px 16px;border-radius:10px;border:0;background:#fff;color:#18191b;min-height:52px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--red)}
+button:focus-visible,#q:focus-visible,input:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+header button.pri{background:light-dark(#18191b,#c8352b);border-color:transparent;font-size:17px;padding:8px 22px}
+header button.cam{background:#fff;color:#18191b;border-color:#fff;font-size:17px;padding:8px 18px}
+#photo{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;font-size:15px}
+#photo img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:2px solid rgba(255,255,255,.6);background:#fff}
+body.drag header{outline:4px dashed #fff;outline-offset:-10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center;font-size:14px}
+.chips button{background:transparent;color:#fff;border-color:rgba(255,255,255,.45);min-height:36px;padding:2px 12px;font-size:18px}
+.main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+#tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+#tabs button{font-size:22px;padding:4px 14px}
+#tabs button[aria-current=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.sheet{position:relative;width:100%;max-width:460px;aspect-ratio:1;border:2px solid var(--red);background:var(--bg)}
+.sheet>svg.g,#hw,#ov{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;max-width:460px}
+.ctl label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);flex:1 1 200px}
+.ctl input[type=range]{flex:1;accent-color:var(--red);min-height:44px}
+#status{min-height:1.6em;margin-top:8px;color:var(--mute);font-size:15px}
+#status b{color:var(--red)}
+.big{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.big .hz{font-size:clamp(72px,10vw,104px);line-height:1}
+.py{font-size:30px;font-weight:500;line-height:1.1}
+.kr{font-size:20px;color:var(--mute);margin-top:4px}
+dl{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px 12px;margin:24px 0 0;border-top:1px solid var(--line);padding-top:18px}
+dt{color:var(--mute);font-size:14px;padding-top:2px}dd{margin:0}
+dd .hz{font-size:22px}
+.lnk{background:none;border:0;padding:0 2px;min-height:0;color:var(--red);text-decoration:underline;cursor:pointer;font-size:22px}
+.num{font-size:28px;font-weight:700;color:var(--red)}
+h2{font-size:22px;margin:0 0 4px;line-height:1.2}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px}
+#steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
+#steps figure{margin:0;text-align:center}
+#steps svg{width:100%;aspect-ratio:1;border:1px solid var(--grid);display:block;background:var(--bg)}
+#steps figcaption{font-size:13px;color:var(--mute);margin-top:2px}
+#res{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
+#res button{display:flex;flex-direction:column;align-items:center;gap:0;padding:10px 6px;background:var(--bg)}
+#res .hz{font-size:36px;line-height:1.2}
+#res small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.alt{background:var(--soft)}
+.note{font-size:13px;color:var(--mute)}
+.note a{color:inherit}
+[hidden]{display:none!important}
+#ov{pointer-events:none}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.sheet,.ctl{max-width:none}}
+@media(max-width:600px){#steps{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1>한자 획순 사전</h1>
+ <p>한자를 넣으면 한 획씩 써 보여 줍니다. 병음(xue), 한국 음(학), 영어 뜻(study)으로도 찾을 수 있어요.<span id="camTxt"> 한자 사진을 올려도 돼요.</span></p>
+ <form id="f" autocomplete="off">
+  <input id="q" type="search" placeholder="예: 學, 你好, xue, 학, water · 사진을 붙여넣거나 끌어와도 돼요" aria-label="검색어" enterkeyhint="search">
+  <button class="pri" type="submit">찾기</button>
+  <button class="cam" id="bCam" type="button">사진으로 찾기</button>
+  <input id="file" type="file" accept="image/*" hidden>
+ </form>
+ <div id="photo" hidden><img id="pimg" alt="올린 사진"><span id="pmsg" aria-live="polite"></span><span id="palt" class="chips" style="margin:0"></span></div>
+ <div class="chips" id="recent"></div>
+</div></header>
+
+<section class="band alt" id="resBand" hidden><div class="wrap">
+ <h2 id="resTitle"></h2>
+ <p class="sub">눌러서 획순을 확인하세요. 자주 쓰는 글자부터 보입니다.</p>
+ <div id="res"></div>
+</div></section>
+
+<section class="band"><div class="wrap main">
+ <div>
+  <div id="tabs"></div>
+  <div class="sheet">
+   <svg class="g" viewBox="0 0 100 100" aria-hidden="true"><g stroke="var(--grid)" stroke-width=".35" stroke-dasharray="1.6 1.2"><line x1="50" y1="0" x2="50" y2="100"/><line x1="0" y1="50" x2="100" y2="50"/><line x1="0" y1="0" x2="100" y2="100"/><line x1="100" y1="0" x2="0" y2="100"/></g></svg>
+   <div id="hw"></div>
+   <svg id="ov" viewBox="0 0 1024 1024" aria-hidden="true"></svg>
+  </div>
+  <div class="ctl">
+   <button class="pri" id="bPlay" type="button">▶ 전체 재생</button>
+   <button id="bPrev" type="button">◀ 이전 획</button>
+   <button id="bNext" type="button">다음 획 ▶</button>
+   <button id="bQuiz" type="button">✎ 따라 쓰기</button>
+   <label>속도 <input id="spd" type="range" min="0.3" max="3" step="0.1" value="1" aria-label="쓰기 속도"></label>
+  </div>
+  <div id="status" aria-live="polite">불러오는 중…</div>
+ </div>
+ <div id="info"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+ <h2>한 획씩 보기</h2>
+ <p class="sub">빨간 획이 그 차례에 쓰는 획입니다.</p>
+ <div id="steps"></div>
+ <p class="note" style="margin-top:28px">획순 데이터: <a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a> (중국 대륙 표준 획순 기준, 약 9,500자) · 애니메이션: <a href="https://hanziwriter.org">Hanzi Writer</a> · 사진 인식: <a href="https://github.com/naptha/tesseract.js">Tesseract.js</a> · 한국 음: Unicode Unihan. 라이선스: <a href="licenses/COPYING-makemeahanzi.txt">데이터 라이선스</a>. 한국·대만의 전통 획순과 다른 글자가 일부 있습니다.</p>
+</div></section>
+
+<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.7.2/dist/hanzi-writer.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let IDX=[],MAP=new Map(),writer=null,cur=null,chars=[],step=0,busy=false,quizOn=false;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const probe=document.createElement('i');probe.hidden=true;document.body.appendChild(probe);
+const css=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color||'#000'};
+
+// stroke data: 64 bucket files by code point
+const buckets={};
+function charData(c){const b=c.codePointAt(0)%64,n=String(b).padStart(2,'0');
+ buckets[b]=buckets[b]||fetch('data/g'+n+'.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()});
+ return buckets[b].then(d=>{if(!d[c])throw new Error('no data');return d[c]})}
+
+const isHan=c=>/\p{Script=Han}/u.test(c);
+const plain=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ü/g,'v').toLowerCase();
+const TONES={'\u0304':1,'\u0301':2,'\u030c':3,'\u0300':4};
+const numbered=p=>{const d=p.normalize('NFD');let t=5;for(const k in TONES)if(d.includes(k))t=TONES[k];return plain(p)+t};
+
+function colors(){return{strokeColor:css('--ink'),outlineColor:css('--ghost'),highlightColor:css('--red'),drawingColor:css('--red'),radicalColor:null}}
+
+function size(){return Math.round(document.querySelector('.sheet').clientWidth-4)}
+
+function makeWriter(c){
+ $('hw').innerHTML='';
+ writer=HanziWriter.create('hw',c,Object.assign({width:size(),height:size(),padding:size()*.06,showOutline:true,
+  strokeAnimationSpeed:+$('spd').value,delayBetweenStrokes:300/ +$('spd').value,
+  charDataLoader:(ch,ok,bad)=>charData(ch).then(ok,bad),
+  onLoadCharDataError:()=>{$('status').textContent='이 글자의 획순 데이터가 없습니다.'}},colors()));
+}
+
+function setStatus(){const n=cur?cur[4]:0;
+ $('status').innerHTML=quizOn?'칸 안에 <b>'+(step+1)+'번째 획</b>을 마우스나 손가락으로 써 보세요.'
+  :step>0?'<b>'+step+'</b> / '+n+'획':'총 <b>'+n+'</b>획 · 재생을 누르거나 한 획씩 넘겨 보세요.'}
+
+function stopQuiz(){if(quizOn){writer.cancelQuiz();quizOn=false;$('bQuiz').textContent='✎ 따라 쓰기'}}
+
+function show(c){
+ cur=MAP.get(c);if(!cur)return;
+ stopQuiz();clearOv();step=0;busy=false;
+ if(!writer)makeWriter(c);else writer.setCharacter(c);
+ renderTabs();renderInfo();renderSteps();setStatus();
+ const r=store.get('recent',[]).filter(x=>x!==c);r.unshift(c);store.set('recent',r.slice(0,14));renderRecent();
+ store.set('last',c);
+ setTimeout(()=>{if(cur&&cur[0]===c&&!quizOn)play()},250);
+}
+
+function play(){stopQuiz();clearOv();busy=true;step=0;$('status').innerHTML='쓰는 중…';
+ writer.hideCharacter();
+ writer.animateCharacter({onComplete:()=>{busy=false;step=cur[4];setStatus()}})}
+
+// step mode draws on our own overlay, using the same layout as Hanzi Writer (padding 6%)
+const OVT='translate(61.44,817.44) scale(.88,-.88)';
+function clearOv(){$('ov').innerHTML=''}
+function goStep(k){stopQuiz();if(!cur)return;k=Math.max(0,Math.min(cur[4],k));
+ const fwd=k===step+1,c=cur[0];step=k;
+ if(writer.pauseAnimation)writer.pauseAnimation();
+ writer.hideCharacter({duration:0});setStatus();
+ charData(c).then(d=>{if(cur[0]!==c||step!==k)return;
+  const ink=css('--ink'),red=css('--red');
+  let h='<g transform="'+OVT+'">'+d.strokes.slice(0,k).map((p,i)=>'<path d="'+esc(p)+'" fill="'+(i===k-1?red:ink)+'"'+(i===k-1&&fwd?' clip-path="url(#cp)" fill-opacity="0"':'')+'/>').join('');
+  if(fwd&&k>0){const m=d.medians[k-1],pts=m.map(p=>p.join(',')).join(' ');
+   h+='<clipPath id="cp"><path d="'+esc(d.strokes[k-1])+'"/></clipPath><polyline id="an" points="'+pts+'" fill="none" stroke="'+red+'" stroke-width="210" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#cp)"/>'}
+  $('ov').innerHTML=h+'</g>';
+  const an=document.getElementById('an');
+  if(an){const L=an.getTotalLength()+210;an.style.strokeDasharray=L+' '+L;
+   const dur=Math.max(250,(320+L*.9)/ +$('spd').value);
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+   an.animate([{strokeDashoffset:L},{strokeDashoffset:0}],{duration:dur,easing:'ease-in-out',fill:'forwards'})}
+ })}
+
+function quiz(){if(quizOn){stopQuiz();setStatus();return}
+ clearOv();quizOn=true;step=0;$('bQuiz').textContent='✕ 따라 쓰기 끝내기';setStatus();
+ writer.quiz({showHintAfterMisses:2,leniency:1.2,
+  onCorrectStroke:s=>{step=s.strokeNum+1;setStatus()},
+  onMistake:s=>{$('status').innerHTML='다시 써 보세요. '+(s.mistakesOnStroke>=2?'<b>힌트</b>가 깜빡입니다.':'')},
+  onComplete:s=>{quizOn=false;$('bQuiz').textContent='✎ 따라 쓰기';step=cur[4];
+   $('status').innerHTML='<b>완성!</b> 틀린 횟수 '+s.totalMistakes+'번'+(s.totalMistakes?'':' · 완벽해요')}})}
+
+function renderTabs(){$('tabs').innerHTML=chars.length>1?chars.map(c=>'<button type="button" class="hz" data-c="'+esc(c)+'" aria-current="'+(cur&&cur[0]===c)+'">'+esc(c)+'</button>').join(''):''}
+
+function lnks(s){return [...s].map(c=>'<button type="button" class="lnk hz" data-c="'+esc(c)+'">'+esc(c)+'</button>').join(' ')}
+function renderInfo(){const [c,py,kr,def,n,rad,tr,si]=cur;
+ $('info').innerHTML='<div class="big"><div class="hz">'+esc(c)+'</div><div><div class="py">'+esc(py.split(',').join(', ')||'—')+'</div><div class="kr">'+(kr?'한국 음 '+esc(kr.split(',').join(', ')):'한국 음 정보 없음')+'</div></div></div>'
+ +'<dl><dt>총 획수</dt><dd><span class="num">'+n+'</span> 획</dd>'
+ +'<dt>뜻 (영어)</dt><dd>'+esc(def||'—')+'</dd>'
+ +'<dt>부수</dt><dd>'+(rad&&MAP.has(rad)&&rad!==c?lnks(rad):'<span class="hz">'+esc(rad||'—')+'</span>')+'</dd>'
+ +(tr?'<dt>번체자</dt><dd>'+lnks(tr)+'</dd>':'')+(si?'<dt>간체자</dt><dd>'+lnks(si)+'</dd>':'')
+ +'</dl>'}
+
+function renderSteps(){const c=cur[0];$('steps').innerHTML='';
+ charData(c).then(d=>{if(cur[0]!==c)return;
+  const ink=css('--ink'),red=css('--red'),gh=css('--ghost'),gr=css('--grid');
+  const grid='<g stroke="'+gr+'" stroke-width="6" stroke-dasharray="22 16"><line x1="512" y1="0" x2="512" y2="1024"/><line x1="0" y1="512" x2="1024" y2="512"/></g>';
+  $('steps').innerHTML=d.strokes.map((_,k)=>'<figure><svg viewBox="0 0 1024 1024" role="img" aria-label="'+(k+1)+'번째 획">'+grid+'<g transform="translate(0,900) scale(1,-1)">'
+   +d.strokes.map((p,i)=>'<path d="'+esc(p)+'" fill="'+(i<k?ink:i===k?red:gh)+'"/>').join('')+'</g></svg><figcaption>'+(k+1)+'</figcaption></figure>').join('');
+ }).catch(()=>{$('steps').textContent='획순 데이터를 불러오지 못했습니다.'})}
+
+function renderRecent(){const r=store.get('recent',[]).filter(c=>MAP.has(c));
+ $('recent').innerHTML=r.length?'<span>최근</span>'+r.map(c=>'<button type="button" class="hz" data-c="'+esc(c)+'">'+esc(c)+'</button>').join(''):''}
+
+function search(raw){const q=raw.trim();if(!q)return;
+ const hs=[...q].filter(isHan);
+ if(hs.length){$('resBand').hidden=true;
+  const ok=hs.filter(c=>MAP.has(c)),miss=hs.filter(c=>!MAP.has(c));
+  chars=[...new Set(ok)];
+  if(chars.length){show(chars[0]);if(miss.length)$('status').innerHTML+=' · 데이터 없음: '+esc(miss.join(' '))}
+  else $('status').textContent='"'+hs.join('')+'" 은(는) 획순 데이터에 없는 글자입니다.';
+  return}
+ const isKo=/[가-힣]/.test(q),p=plain(q).replace(/\s+/g,''),tone=/[1-5]$/.test(p);
+ const hits=[];
+ for(const r of IDX){let s=0;
+  if(isKo){if(r[2].split(',').includes(q))s=3}
+  else{const ps=r[1].split(',');
+   if(ps.some(x=>tone?numbered(x)===p:plain(x)===p))s=3;
+   else if(p.length>=3&&new RegExp('\\b'+p.replace(/[^a-z]/g,'')+'\\b','i').test(r[3]))s=1}
+  if(s)hits.push([s,r])}
+ hits.sort((a,b)=>b[0]-a[0]);
+ const list=hits.slice(0,150);
+ $('resBand').hidden=false;
+ $('resTitle').textContent=list.length?'"'+q+'" 검색 결과 '+hits.length+'자':'"'+q+'" 에 맞는 글자가 없습니다';
+ $('res').innerHTML=list.map(([,r])=>'<button type="button" data-c="'+esc(r[0])+'" data-list="1"><span class="hz">'+esc(r[0])+'</span><small>'+esc(r[1].split(',')[0])+(r[2]?' · '+esc(r[2].split(',')[0]):'')+' · '+r[4]+'획</small></button>').join('');
+}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;
+ const c=b.dataset.c;if(!b.closest('#tabs'))chars=[c];show(c);
+ if(b.dataset.list)$('hw').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'})});
+$('f').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
+$('bPlay').onclick=()=>cur&&play();
+$('bNext').onclick=()=>cur&&goStep(step>=cur[4]?1:step+1);
+$('bPrev').onclick=()=>cur&&goStep(step-1);
+$('bQuiz').onclick=()=>cur&&quiz();
+$('spd').oninput=()=>{if(cur){const c=cur[0];writer=null;clearOv();makeWriter(c);step=cur[4];setStatus()}};
+const ro=new ResizeObserver(()=>{if(writer)writer.updateDimensions({width:size(),height:size(),padding:size()*.06})});
+ro.observe(document.querySelector('.sheet'));
+const recolor=()=>{if(writer)writer.updateColor&&Object.entries(colors()).forEach(([k,v])=>v&&writer.updateColor(k,v));if(cur)renderSteps()};
+const mo=new MutationObserver(recolor);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
+
+// photo search: free OCR in the browser (Tesseract.js). Both the simplified and the traditional
+// model read the photo at three sizes; the most confident reading wins, the rest are offered as alternatives.
+let ocr=null,ocrBusy=false;
+const loadScript=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=bad;document.head.appendChild(s)});
+function getOcr(msg){if(!ocr)ocr=(async()=>{
+ if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');
+ let got=0;const log=m=>{if(m.status==='loading language traineddata'&&ocrBusy&&m.progress)msg.textContent='한자 인식 데이터 받는 중 (처음 한 번만) '+Math.round(m.progress*100)+'%…'};
+ const [sim,tra]=await Promise.all(['chi_sim','chi_tra'].map(l=>Tesseract.createWorker(l,1,{logger:log})));
+ for(const w of [sim,tra])await w.setParameters({tessedit_pageseg_mode:'6'});
+ return {sim,tra};
+})().catch(e=>{ocr=null;throw e});return ocr}
+function loadImg(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('img'))};im.src=u})}
+function sized(im,side){const k=Math.min(1,side/Math.max(im.width,im.height)),pad=30,cv=document.createElement('canvas');
+ cv.width=Math.round(im.width*k)+2*pad;cv.height=Math.round(im.height*k)+2*pad;const g=cv.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.filter='grayscale(1) contrast(1.3)';
+ g.drawImage(im,pad,pad,cv.width-2*pad,cv.height-2*pad);return cv}
+async function fromPhoto(file){if(!file||!/^image\//.test(file.type)||ocrBusy)return;
+ ocrBusy=true;const msg=$('pmsg');$('photo').hidden=false;$('pimg').src=URL.createObjectURL(file);$('palt').innerHTML='';
+ msg.textContent='인식 엔진 준비 중…';$('bCam').disabled=true;
+ try{const im=await loadImg(file),w=await getOcr(msg),seen=new Map();let n=0;
+  for(const side of [1600,800,400]){const cv=sized(im,side);
+   for(const L of ['sim','tra']){msg.textContent='글자 읽는 중… ('+(++n)+'/6)';
+    const {data}=await w[L].recognize(cv);const t=[...(data.text||'')].filter(c=>isHan(c)&&MAP.has(c)).slice(0,30).join('');
+    if(t&&!(seen.get(t)>=data.confidence))seen.set(t,data.confidence)}}
+  const c=[...seen].sort((a,b)=>b[1]-a[1]);
+  if(!c.length){msg.textContent='사진에서 한자를 찾지 못했어요. 글자만 크게, 밝고 또렷하게 다시 찍어 보세요.';return}
+  const best=c[0][0];
+  msg.textContent='읽은 글자: '+best+' · 틀렸다면 아래 후보를 누르거나 위 칸에 직접 고쳐 넣으세요.';
+  $('palt').innerHTML=c.slice(1,4).map(([t])=>'<button type="button" class="hz" data-q="'+esc(t)+'">'+esc(t)+'</button>').join('');
+  $('q').value=best;search(best);
+  $('hw').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+ }catch(e){msg.textContent='사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'}
+ finally{ocrBusy=false;$('bCam').disabled=false}}
+$('palt').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(b){$('q').value=b.dataset.q;search(b.dataset.q)}});
+$('bCam').onclick=()=>$('file').click();
+$('file').onchange=e=>{fromPhoto(e.target.files[0]);e.target.value=''};
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>/^image\//.test(f.type));if(f){e.preventDefault();fromPhoto(f)}});
+document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+document.addEventListener('drop',e=>{document.body.classList.remove('drag');const f=[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(f){e.preventDefault();fromPhoto(f)}});
+window.fromPhoto=fromPhoto;
+
+
+fetch('data/idx.json').then(r=>r.json()).then(d=>{IDX=d;MAP=new Map(d.map(r=>[r[0],r]));
+ renderRecent();const last=store.get('last','學');chars=[MAP.has(last)?last:'學'];show(chars[0]);$('q').focus()})
+ .catch(()=>{$('status').textContent='사전 데이터를 불러오지 못했습니다. 새로고침해 주세요.'});
+}
+</script>
+</body>
+</html>
