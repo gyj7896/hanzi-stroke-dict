@@ -73,6 +73,12 @@ h2{font-size:22px;margin:0 0 4px;line-height:1.2}
 .note a{color:inherit}
 [hidden]{display:none!important}
 #ov{pointer-events:none}
+#crop{position:fixed;inset:0;z-index:50;background:rgba(10,10,12,.72);display:grid;place-items:center;padding:16px;overflow:auto}
+.cbox{background:var(--bg);border-radius:14px;padding:18px;max-width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.cbox h2{font-size:20px}
+#cwrap{position:relative;overflow:hidden;touch-action:none;cursor:crosshair;margin:0 auto;user-select:none;-webkit-user-select:none}
+#ccv{display:block;width:100%;height:100%;border-radius:6px}
+#sel{position:absolute;border:3px solid var(--red);box-shadow:0 0 0 9999px rgba(0,0,0,.45);border-radius:4px;pointer-events:none}
 @media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.sheet,.ctl{max-width:none}}
 @media(max-width:600px){#steps{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}}
 </style>
@@ -123,6 +129,13 @@ h2{font-size:22px;margin:0 0 4px;line-height:1.2}
  <div id="steps"></div>
  <p class="note" style="margin-top:28px">획순 데이터: <a href="https://github.com/skishore/makemeahanzi">Make Me a Hanzi</a> (중국 대륙 표준 획순 기준, 약 9,500자) · 애니메이션: <a href="https://hanziwriter.org">Hanzi Writer</a> · 사진 인식: <a href="https://github.com/naptha/tesseract.js">Tesseract.js</a> · 한국 음: Unicode Unihan. 라이선스: <a href="licenses/COPYING-makemeahanzi.txt">데이터 라이선스</a>. 한국·대만의 전통 획순과 다른 글자가 일부 있습니다.</p>
 </div></section>
+
+<div id="crop" hidden role="dialog" aria-modal="true" aria-labelledby="cT"><div class="cbox">
+ <h2 id="cT">한자가 있는 부분만 네모로 감싸 주세요</h2>
+ <p class="sub">손가락이나 마우스로 끌어서 네모를 그리세요. 글자에 꼭 맞을수록 잘 읽어요.</p>
+ <div id="cwrap"><canvas id="ccv"></canvas><div id="sel"></div></div>
+ <div class="ctl" style="max-width:none"><button class="pri" id="cOk" type="button">이 부분 읽기</button><button id="cAll" type="button">사진 전체 읽기</button><button id="cNo" type="button">취소</button></div>
+</div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.7.2/dist/hanzi-writer.min.js"></script>
 <script>
@@ -265,40 +278,74 @@ const recolor=()=>{if(writer)writer.updateColor&&Object.entries(colors()).forEac
 const mo=new MutationObserver(recolor);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',recolor);
 
-// photo search: free OCR in the browser (Tesseract.js). Both the simplified and the traditional
-// model read the photo at three sizes; the most confident reading wins, the rest are offered as alternatives.
-let ocr=null,ocrBusy=false;
+// photo search: free OCR in the browser (Tesseract.js).
+// 1) the viewer boxes the characters (whole-photo OCR is unreliable), 2) the box is read at a few sizes and
+// contrasts by the simplified and the traditional model, 3) the most confident reading wins, the rest become alternatives.
+let ocr=null,ocrBusy=false,pImg=null;
 const loadScript=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=bad;document.head.appendChild(s)});
-function getOcr(msg){if(!ocr)ocr=(async()=>{
+function getOcr(){if(!ocr)ocr=(async()=>{
  if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js');
- let got=0;const log=m=>{if(m.status==='loading language traineddata'&&ocrBusy&&m.progress)msg.textContent='한자 인식 데이터 받는 중 (처음 한 번만) '+Math.round(m.progress*100)+'%…'};
+ const log=m=>{if(m.status==='loading language traineddata'&&ocrBusy&&m.progress)$('pmsg').textContent='한자 인식 데이터 받는 중 (처음 한 번만) '+Math.round(m.progress*100)+'%…'};
  const [sim,tra]=await Promise.all(['chi_sim','chi_tra'].map(l=>Tesseract.createWorker(l,1,{logger:log})));
- for(const w of [sim,tra])await w.setParameters({tessedit_pageseg_mode:'6'});
  return {sim,tra};
 })().catch(e=>{ocr=null;throw e});return ocr}
 function loadImg(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file),im=new Image();
- im.onload=()=>{URL.revokeObjectURL(u);ok(im)};im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('img'))};im.src=u})}
-function sized(im,side){const k=Math.min(1,side/Math.max(im.width,im.height)),pad=30,cv=document.createElement('canvas');
- cv.width=Math.round(im.width*k)+2*pad;cv.height=Math.round(im.height*k)+2*pad;const g=cv.getContext('2d');
- g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.filter='grayscale(1) contrast(1.3)';
- g.drawImage(im,pad,pad,cv.width-2*pad,cv.height-2*pad);return cv}
-async function fromPhoto(file){if(!file||!/^image\//.test(file.type)||ocrBusy)return;
- ocrBusy=true;const msg=$('pmsg');$('photo').hidden=false;$('pimg').src=URL.createObjectURL(file);$('palt').innerHTML='';
- msg.textContent='인식 엔진 준비 중…';$('bCam').disabled=true;
- try{const im=await loadImg(file),w=await getOcr(msg),seen=new Map();let n=0;
-  for(const side of [1600,800,400]){const cv=sized(im,side);
-   for(const L of ['sim','tra']){msg.textContent='글자 읽는 중… ('+(++n)+'/6)';
-    const {data}=await w[L].recognize(cv);const t=[...(data.text||'')].filter(c=>isHan(c)&&MAP.has(c)).slice(0,30).join('');
-    if(t&&!(seen.get(t)>=data.confidence))seen.set(t,data.confidence)}}
-  const c=[...seen].sort((a,b)=>b[1]-a[1]);
-  if(!c.length){msg.textContent='사진에서 한자를 찾지 못했어요. 글자만 크게, 밝고 또렷하게 다시 찍어 보세요.';return}
+ im.onload=()=>ok(im);im.onerror=()=>{URL.revokeObjectURL(u);bad(new Error('img'))};im.src=u})}
+const mkCv=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+function padded(src,k,pad,filter){const c=mkCv(src.width*k+2*pad,src.height*k+2*pad),g=c.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.filter=filter||'none';g.drawImage(src,pad,pad,c.width-2*pad,c.height-2*pad);return c}
+// stretch contrast; turn light-on-dark text into dark-on-light
+function level(src,k){const c=mkCv(src.width*k,src.height*k),g=c.getContext('2d');g.drawImage(src,0,0,c.width,c.height);
+ const d=g.getImageData(0,0,c.width,c.height),a=d.data,n=a.length/4,L=new Uint8Array(n),h=new Array(256).fill(0);
+ for(let i=0;i<n;i++){L[i]=(a[i*4]*.299+a[i*4+1]*.587+a[i*4+2]*.114)|0;h[L[i]]++}
+ let lo=0,hi=255,acc=0;for(let i=0;i<256;i++){acc+=h[i];if(acc>n*.02){lo=i;break}}
+ acc=0;for(let i=255;i>=0;i--){acc+=h[i];if(acc>n*.3){hi=i;break}}
+ let dark=0;const mid=(lo+hi)/2;for(let i=0;i<n;i++)if(L[i]<mid)dark++;const inv=dark>n*.6;
+ for(let i=0;i<n;i++){let v=Math.max(0,Math.min(255,(L[i]-lo)*255/Math.max(1,hi-lo)));if(inv)v=255-v;a[i*4]=a[i*4+1]=a[i*4+2]=v}
+ g.putImageData(d,0,0);return padded(c,1,30)}
+function variants(cr){const m=Math.min(cr.width,cr.height),r=cr.width/cr.height,line=r>1.6?'7':'6',gc='grayscale(1) contrast(1.3)';
+ return [[padded(cr,64/m,30,gc),line],[padded(cr,80/m,30,gc),line],[level(cr,64/m),line],[padded(cr,Math.min(1,1000/Math.max(cr.width,cr.height)),30,gc),'6']]}
+async function readBox(cr){const w=await getOcr(),seen=new Map(),vs=variants(cr);let n=0;
+ for(const [cv,psm] of vs)for(const L of ['sim','tra']){$('pmsg').textContent='글자 읽는 중… ('+(++n)+'/'+vs.length*2+')';
+  await w[L].setParameters({tessedit_pageseg_mode:psm});const {data}=await w[L].recognize(cv);
+  const t=[...(data.text||'')].filter(c=>isHan(c)&&MAP.has(c)).slice(0,30).join('');
+  if(t&&!(seen.get(t)>=data.confidence))seen.set(t,data.confidence)}
+ return [...seen].sort((a,b)=>b[1]-a[1])}
+
+// crop screen: drag to draw a box around the characters
+let sel=null,drag=null;
+function openCrop(im){pImg=im;$('crop').hidden=false;document.body.style.overflow='hidden';
+ const cv=$('ccv'),box=$('cwrap'),maxW=Math.min(innerWidth-68,900),maxH=innerHeight*.6,k=Math.min(maxW/im.width,maxH/im.height,1);
+ cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+ box.style.width=cv.width+'px';box.style.height=cv.height+'px';
+ sel={x:cv.width*.2,y:cv.height*.35,w:cv.width*.6,h:cv.height*.3};drawSel();$('cOk').focus()}
+function drawSel(){const s=$('sel').style;s.left=sel.x+'px';s.top=sel.y+'px';s.width=sel.w+'px';s.height=sel.h+'px'}
+function closeCrop(){$('crop').hidden=true;document.body.style.overflow=''}
+const pt=e=>{const r=$('cwrap').getBoundingClientRect();return [Math.max(0,Math.min(r.width,e.clientX-r.left)),Math.max(0,Math.min(r.height,e.clientY-r.top))]};
+$('cwrap').addEventListener('pointerdown',e=>{e.preventDefault();$('cwrap').setPointerCapture(e.pointerId);drag=pt(e)});
+$('cwrap').addEventListener('pointermove',e=>{if(!drag)return;const [x,y]=pt(e);
+ sel={x:Math.min(x,drag[0]),y:Math.min(y,drag[1]),w:Math.abs(x-drag[0]),h:Math.abs(y-drag[1])};drawSel()});
+$('cwrap').addEventListener('pointerup',()=>{drag=null;if(sel.w<12||sel.h<12){const c=$('ccv');sel={x:0,y:0,w:c.width,h:c.height};drawSel()}});
+$('cNo').onclick=()=>{closeCrop();$('photo').hidden=true};
+$('cAll').onclick=()=>{const c=$('ccv');sel={x:0,y:0,w:c.width,h:c.height};drawSel();runCrop()};
+$('cOk').onclick=()=>runCrop();
+$('crop').addEventListener('keydown',e=>{if(e.key==='Escape')$('cNo').click()});
+
+async function runCrop(){if(ocrBusy)return;const k=pImg.width/$('ccv').width;
+ const cr=mkCv(sel.w*k,sel.h*k);cr.getContext('2d').drawImage(pImg,sel.x*k,sel.y*k,sel.w*k,sel.h*k,0,0,cr.width,cr.height);
+ closeCrop();ocrBusy=true;$('photo').hidden=false;$('pimg').src=cr.toDataURL('image/jpeg',.8);$('palt').innerHTML='';
+ $('pmsg').textContent='인식 엔진 준비 중…';$('bCam').disabled=true;
+ try{const c=await readBox(cr);
+  if(!c.length){$('pmsg').textContent='한자를 찾지 못했어요. 한자 부분만 더 꼭 맞게 네모로 감싸거나, 밝고 또렷하게 다시 찍어 보세요.';return}
   const best=c[0][0];
-  msg.textContent='읽은 글자: '+best+' · 틀렸다면 아래 후보를 누르거나 위 칸에 직접 고쳐 넣으세요.';
+  $('pmsg').textContent='읽은 글자: '+best+' · 틀렸다면 옆의 후보를 누르거나 위 칸에 직접 고쳐 넣으세요.';
   $('palt').innerHTML=c.slice(1,4).map(([t])=>'<button type="button" class="hz" data-q="'+esc(t)+'">'+esc(t)+'</button>').join('');
   $('q').value=best;search(best);
   $('hw').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
- }catch(e){msg.textContent='사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'}
+ }catch(e){$('pmsg').textContent='사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'}
  finally{ocrBusy=false;$('bCam').disabled=false}}
+async function fromPhoto(file){if(!file||!/^image\//.test(file.type)||ocrBusy)return;
+ try{openCrop(await loadImg(file));getOcr().catch(()=>{})}catch(e){$('photo').hidden=false;$('pmsg').textContent='이 사진 파일을 열 수 없어요.'}}
 $('palt').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(b){$('q').value=b.dataset.q;search(b.dataset.q)}});
 $('bCam').onclick=()=>$('file').click();
 $('file').onchange=e=>{fromPhoto(e.target.files[0]);e.target.value=''};
@@ -306,7 +353,7 @@ document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 document.addEventListener('drop',e=>{document.body.classList.remove('drag');const f=[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));if(f){e.preventDefault();fromPhoto(f)}});
-window.fromPhoto=fromPhoto;
+window.fromPhoto=fromPhoto;window.__readBox=readBox;
 
 
 fetch('data/idx.json').then(r=>r.json()).then(d=>{IDX=d;MAP=new Map(d.map(r=>[r[0],r]));
